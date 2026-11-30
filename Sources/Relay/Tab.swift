@@ -116,7 +116,13 @@ enum Web {
         // added after.
         if #available(macOS 15.4, *) {
             MainActor.assumeIsolated {
-                if !shy || Extensions.shared.contexts.values.contains(where: \.hasAccessToPrivateData) { Extensions.attach(config) }
+                // Fork: nor a tab of a space switched off for extensions
+                // (SpaceExtensions).
+                if SpaceExtensions.attaches(shy: shy,
+                                            letIntoPrivate: Extensions.shared.contexts.values.contains(where: \.hasAccessToPrivateData),
+                                            spaceOff: SpaceExtensions.isOff(space ?? Spaces.current)) {
+                    Extensions.attach(config)
+                }
             }
         }
         // Left alone, WKWebView says only "AppleWebKit … (KHTML, like Gecko)" —
@@ -1261,6 +1267,9 @@ final class Tab: ObservableObject, Identifiable {
             add(ImageRelay.keepMenu, .atDocumentStart, mainFrameOnly: false, in: Web.world)
         }
         add(ImageRelay.watch, .atDocumentStart, mainFrameOnly: false, in: Web.world)
+        // Fork: a page's own right-click menu wins, and ⌘ brings Relay's
+        // (PageMenu.swift). Every frame: an embedded app is its own document.
+        add(PageMenu.watch, .atDocumentStart, mainFrameOnly: false, in: Web.world)
         // Every frame, in Relay's world: a paused video gives the media keys
         // back (see MediaKeys.swift).
         add(MediaKeys.watch, .atDocumentStart, mainFrameOnly: false, in: Web.world)

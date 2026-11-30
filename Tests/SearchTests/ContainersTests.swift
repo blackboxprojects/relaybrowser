@@ -257,6 +257,38 @@ final class ContainersTests: XCTestCase {
         XCTAssertTrue(Containers.hasRules(work.id))
     }
 
+    /// Fork: a profile narrows a container to that profile's spaces, and a
+    /// space, when it has one, says where by itself.
+    func testAContainerGivenAProfileIsOfferedInItsSpacesOnly() throws {
+        let work = UUID(), play = UUID(), desk = UUID(), den = UUID()
+        var container = Container(id: UUID(), name: "Job", colour: 1)
+        XCTAssertTrue(container.offered(in: desk, of: work))
+        XCTAssertTrue(container.offered(in: den, of: play))
+        container.profile = work
+        XCTAssertTrue(container.offered(in: desk, of: work))
+        XCTAssertFalse(container.offered(in: den, of: play))
+        container.space = desk
+        XCTAssertTrue(container.offered(in: desk, of: work))
+        XCTAssertFalse(container.offered(in: UUID(), of: work))
+    }
+
+    func testAContainersProfileIsKeptOnDiskAndLetsGoOfAnotherProfilesSpace() throws {
+        let job = Containers.add("Job")
+        defer { Containers.delete(job.id) }
+        // A space nobody knows counts as Personal's.
+        let space = UUID(), other = UUID()
+        Containers.assign(job.id, to: space)
+        Containers.assign(job.id, profile: Profile.personalID)
+        XCTAssertEqual(Containers.read().first { $0.id == job.id }?.profile, Profile.personalID)
+        XCTAssertEqual(Containers.read().first { $0.id == job.id }?.space, space)
+        Containers.assign(job.id, profile: other)
+        XCTAssertEqual(Containers.read().first { $0.id == job.id }?.profile, other)
+        XCTAssertNil(Containers.read().first { $0.id == job.id }?.space)
+        XCTAssertEqual(Containers.listed(in: space).map(\.id).filter { $0 == job.id }, [])
+        Containers.assign(job.id, profile: nil)
+        XCTAssertTrue(Containers.listed(in: space).contains { $0.id == job.id })
+    }
+
     func testAContainerGivenASpaceIsOfferedOnlyThereAndKeepsItOnDisk() throws {
         let anywhere = Containers.add("Anywhere")
         let here = Containers.add("Here")

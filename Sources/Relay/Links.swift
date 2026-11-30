@@ -308,7 +308,30 @@ final class Links: NSObject, NSApplicationDelegate {
         let shy = NSMenuItem(title: "New Private Window", action: #selector(newPrivateWindow), keyEquivalent: "")
         shy.target = self
         menu.addItem(shy)
+        // Fork: a new window of any profile, in a menu to the side, once
+        // there is more than one.
+        let rows = MainActor.assumeIsolated { DockProfiles.rows(Profiles.shared.list) }
+        if !rows.isEmpty {
+            let into = NSMenuItem(title: DockProfiles.heading, action: nil, keyEquivalent: "")
+            let list = NSMenu()
+            for row in rows {
+                let item = NSMenuItem(title: row.title, action: #selector(newWindowIn(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = row.id
+                list.addItem(item)
+            }
+            into.submenu = list
+            menu.addItem(into)
+        }
         return menu
+    }
+
+    @objc private func newWindowIn(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? UUID else { return }
+        MainActor.assumeIsolated {
+            NSApp.activate(ignoringOtherApps: true)
+            Browsers.newWindow(profile: id)
+        }
     }
 
     @objc private func newWindow() {
@@ -732,5 +755,41 @@ final class Links: NSObject, NSApplicationDelegate {
             }
         }
         group.notify(queue: .main) { done(worked) }
+    }
+}
+
+/// Fork: the profiles the Dock icon's New Window In lists: every one, in
+/// the user's own order, and none until there is a second (nothing about
+/// profiles shows before then).
+enum DockProfiles {
+    static let heading = "New Window In"
+
+    struct Row: Equatable {
+        let id: UUID
+        let title: String
+    }
+
+    static func rows(_ list: [Profile]) -> [Row] {
+        guard list.count > 1 else { return [] }
+        return list.map { profile in
+            let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return Row(id: profile.id, title: name.isEmpty ? "Untitled" : name)
+        }
+    }
+}
+
+extension Browsers {
+    /// Fork: always a new window of the profile, at the space it was last
+    /// in, where open(profile:) brings forward one already open. With
+    /// profiles in one window there is only the one place, so the
+    /// profile's window takes it, as anywhere else it is chosen.
+    @discardableResult
+    static func newWindow(profile id: UUID) -> Browser {
+        guard !OneWindow.on, Profiles.shared.list.contains(where: { $0.id == id }) else {
+            return open(profile: Profiles.shared.profile(id).id)
+        }
+        let browser = Browser(record: WindowRecord(space: lastSpace(profile: id)))
+        open(browser, frame: nil)
+        return browser
     }
 }

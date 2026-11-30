@@ -29,6 +29,18 @@ struct Container: Codable, Identifiable, Equatable {
     /// The space it is offered in (Settings): its list and menus show it
     /// there only. Nil, as every container starts, is every space.
     var space: UUID? = nil
+    /// The profile it is offered in, the same way (Settings, to the left
+    /// of the space). Nil is every profile. A space, when it has one,
+    /// says where by itself.
+    var profile: UUID? = nil
+
+    /// Whether it is offered in SPACE, a space of PROFILE: in its own space
+    /// alone when it was given one, else in every space of its profile, or
+    /// of every profile when it was given none.
+    func offered(in space: UUID, of profile: UUID) -> Bool {
+        if let own = self.space { return own == space }
+        return self.profile == nil || self.profile == profile
+    }
 
     var tint: Color {
         Spaces.colours.indices.contains(colour) && colour > 0 ? Spaces.colours[colour] : Spaces.colours[1]
@@ -131,7 +143,20 @@ enum Containers {
     static func listed() -> [Container] { all }
 
     /// The containers offered in a space: those given it, and those given none.
-    static func listed(in space: UUID) -> [Container] { all.filter { $0.space == nil || $0.space == space } }
+    static func listed(in space: UUID) -> [Container] {
+        let profile = Spaces.profile(of: space)
+        return all.filter { $0.offered(in: space, of: profile) }
+    }
+
+    /// nil is every profile. A space of another profile is let go: the
+    /// container is then offered in every space of this one.
+    static func assign(_ id: UUID, profile: UUID?) {
+        guard let index = all.firstIndex(where: { $0.id == id }), all[index].profile != profile else { return }
+        var list = all
+        list[index].profile = profile
+        if let profile, let space = list[index].space, Spaces.profile(of: space) != profile { list[index].space = nil }
+        write(list)
+    }
 
     /// nil is every space.
     static func assign(_ id: UUID, to space: UUID?) {
@@ -421,7 +446,9 @@ struct ContainerMenuRows: View {
             Button("No Container") { pick(nil) }
             Divider()
         }
-        ForEach(list.all.filter { space == nil || $0.space == nil || $0.space == space }) { container in
+        ForEach(list.all.filter { container in
+            space.map { container.offered(in: $0, of: Spaces.profile(of: $0)) } ?? true
+        }) { container in
             Button {
                 pick(container.id)
             } label: {
@@ -504,7 +531,10 @@ struct ContainersPopup: View {
 
     /// The containers this space is offered, and those of them the field
     /// leaves: every one whose name has what was typed in it.
-    private var offered: [Container] { list.all.filter { $0.space == nil || $0.space == browser.spaceID } }
+    private var offered: [Container] {
+        let profile = Spaces.profile(of: browser.spaceID)
+        return list.all.filter { $0.offered(in: browser.spaceID, of: profile) }
+    }
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
     private var found: [Container] {
         typed.isEmpty ? offered : offered.filter { $0.name.localizedCaseInsensitiveContains(typed) }

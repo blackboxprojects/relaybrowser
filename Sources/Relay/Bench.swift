@@ -1143,7 +1143,7 @@ final class Bench {
             PageView.picking = pick
             for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
                 guard let event = NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    with: type, location: point, modifierFlags: request["command"] as? Bool == true ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
                     windowNumber: web.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1,
                     pressure: type == .rightMouseDown ? 1 : 0
                 ) else { continue }

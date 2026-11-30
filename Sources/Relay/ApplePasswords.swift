@@ -96,6 +96,20 @@ enum AppleHelper {
         "/System/Library/CoreServices/PasswordManagerBrowserExtensionHelper.app",
     ]
 
+    /// Fork: whether macOS would stop `program` the moment this copy of
+    /// Relay ran it. Apple's helper is signed to run only under a browser
+    /// Apple names or one holding its browser entitlement; a copy signed
+    /// without it (install.sh signs ad hoc) is neither, and each try ends in
+    /// signal 9 and a crash report. Known before trying, so it is not tried.
+    static func barred(_ program: String, entitled: Bool = ApplePasswords.holdsBrowserEntitlement) -> Bool {
+        !entitled && places.contains { program.hasPrefix($0 + "/") }
+    }
+
+    /// Fork: said where Connect… would be, and to an extension that asks.
+    static let barredTitle = "Not available in this copy of Relay"
+    static let barredDetail = "macOS lets only browsers Apple has approved start its Passwords helper, and this copy of Relay isn't signed as one. The iCloud Passwords extension needs that helper too."
+    static let barredWhy = "Apple's Passwords helper runs only for browsers Apple has approved; this copy of Relay isn't signed as one."
+
     /// The helper's program, if this Mac has it and it is Apple's.
     static func program() -> URL? {
         places.lazy.compactMap { path -> URL? in
@@ -217,6 +231,8 @@ final class ApplePasswords: ObservableObject {
             guard let program = AppleHelper.program() else {
                 throw Unavailable(errorDescription: "Apple's Passwords helper isn't on this Mac")
             }
+            // Fork: not run where macOS would stop it at once.
+            guard !AppleHelper.barred(program.path) else { throw Unavailable(errorDescription: AppleHelper.barredTitle) }
             return HelperLink(program: program)
         }
         // Turned off: the helper is told goodbye and stopped, and the key

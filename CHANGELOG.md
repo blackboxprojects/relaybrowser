@@ -11,6 +11,41 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+## 1.0.28 — 30 November 2026
+
+### Added
+
+- Extensions by space (Settings › Custom): a space can be switched off for
+  extensions, and its pages then load with none of their scripts or rules.
+- A container can be given a profile as well as a space (Settings ›
+  Containers): the profile first, the space to its right, listing that
+  profile's spaces. A container given a profile is offered in that
+  profile's windows only. The profile choice shows once there is a second
+  profile.
+- A tab group's name is drawn in the group's colour, where it was the same
+  grey as the tabs under it, with High contrast text on too. A group
+  without a colour is as before.
+- ⌘ with the right button is always Relay's own menu, on a page that keeps
+  the right button for a menu of its own (n8n's canvas, a sheet, a board).
+  The page hears nothing of that click.
+- A new window of any profile from the Dock icon's menu (New Window In,
+  with the profiles in a menu to its side), once there is more than one
+  profile.
+
+### Fixed
+
+- A page with a right-click menu of its own no longer gets Relay's over it.
+  n8n lets the browser's menu through on a second right-click of the same
+  spot, and both showed. Where a page has shown its own menu, a later
+  right-click there is the page's alone. A link, a picture, a text field
+  and selected text keep Relay's menu whenever the page allows it.
+- Apple Passwords and the iCloud Passwords extension no longer fail without
+  a word. macOS lets only browsers Apple has approved start its Passwords
+  helper, and a copy of Relay signed without Apple's browser entitlement is
+  not one: Settings › Passwords now says so where Connect… was, the offer
+  under sign-in boxes is not made, and the helper is no longer started only
+  to be stopped (each try left a crash report).
+
 ## 1.0.27 — 27 November 2026
 
 ### Added

@@ -38,7 +38,8 @@ struct ApplePasswordsOffer {
     /// reads a signature from disk.
     static let helperHere: Bool = {
         guard #available(macOS 15.4, *) else { return false }
-        return AppleHelper.program() != nil
+        // Fork: nor offered by a copy macOS won't let run it.
+        return AppleHelper.program().map { !AppleHelper.barred($0.path) } ?? false
     }()
 
     /// What the decision is made from, gathered by the browser for the box

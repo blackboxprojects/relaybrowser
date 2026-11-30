@@ -37,7 +37,9 @@ final class ImageRelay: NSObject, WKScriptMessageHandler {
     (function () {
       if (window.__officeImages) return;
       window.__officeImages = true;
-      document.addEventListener('contextmenu', function (e) {
+      // Named for PageMenu.swift, which calls it for a ⌘ right-click it
+      // keeps from the page, and so from this listener.
+      function menu(e) {
         // A right-click of yours only: a page can dispatch one itself, and
         // would open this menu whenever it liked — under your next click.
         if (!e.isTrusted) return;
@@ -64,7 +66,9 @@ final class ImageRelay: NSObject, WKScriptMessageHandler {
         } else {
           relay.postMessage({ src: src, kept: true });
         }
-      }, true);
+      }
+      document.addEventListener('contextmenu', menu, true);
+      window.__officeImagesMenu = menu;
       // As the middle button finds a link (MiddleRelay): on the path, so one
       // in a shadow root counts, and an <area> or an SVG <a> too.
       function linked(e) {

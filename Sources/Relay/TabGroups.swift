@@ -106,9 +106,22 @@ struct GroupHeading: View {
 
     /// Soft grey by default; full ink with Settings › Appearance › Tabs ›
     /// High contrast text, as a tab's title is.
+    /// Fork: a group with a colour has its name in that colour, so a
+    /// heading reads apart from the tabs' titles under it, with High
+    /// contrast text too: that makes the grey names ink, and a coloured
+    /// one is not grey.
     private func titleColour(hovering: Bool) -> Color {
+        if let index = Self.tintIndex(group.colour) { return Spaces.colours[index] }
         if browser.prefs.highContrastText { return Palette.ink }
         return hovering ? Palette.ink.opacity(0.7) : Palette.muted
+    }
+
+    /// Which of Spaces.colours a heading's name wears, or nil for the grey:
+    /// no colour, the first (which stands for none), or an index out of
+    /// range from a newer Relay.
+    static func tintIndex(_ colour: Int?) -> Int? {
+        guard let colour, colour > 0, Spaces.colours.indices.contains(colour) else { return nil }
+        return colour
     }
 
     /// Its height in the column, a little under a tab's.

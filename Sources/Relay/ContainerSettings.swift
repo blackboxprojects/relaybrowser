@@ -33,6 +33,7 @@ enum ContainerSettingsWindow {
 
 struct ContainerSettingsView: View {
     @ObservedObject private var list = ContainerList.shared
+    @ObservedObject private var profiles = Profiles.shared
     @State private var strict = Containers.strict
     @State private var groups = Containers.groupsTabs
     @AppStorage(ContainerMark.key, store: Store.settings) private var mark = ContainerMark.dot.rawValue
@@ -65,7 +66,7 @@ struct ContainerSettingsView: View {
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    note("Each container keeps its own sign-ins. Two tabs of one site in different containers are signed in separately. A container given a space is listed only in that space.")
+                    note("Each container keeps its own sign-ins. Two tabs of one site in different containers are signed in separately. A container given a profile or a space is listed only there.")
                 }
                 GroupBlock(title: "Site rules", icon: "arrow.triangle.branch") {
                     Card {
@@ -200,11 +201,31 @@ struct ContainerSettingsView: View {
                 .padding(16)
             }
             ContainerNameField(container: container)
-            // The space it is offered in: its list and menus there only.
-            Picker("", selection: Binding(get: { container.space }, set: { Containers.assign(container.id, to: $0) })) {
+            // The profile it is offered in, once there is a second, and
+            // to its right the space: its list and menus there only.
+            if profiles.list.count > 1 {
+                Picker("", selection: Binding(get: { container.profile },
+                                              set: { Containers.assign(container.id, profile: $0) })) {
+                    Text("Every Profile").tag(UUID?.none)
+                    Divider()
+                    ForEach(profiles.list) { profile in Text(profile.name).tag(Optional(profile.id)) }
+                }
+                .labelsHidden()
+                .frame(width: 130)
+                .help("The profile this container is offered in")
+            }
+            Picker("", selection: Binding(get: { container.space }, set: { space in
+                Containers.assign(container.id, to: space)
+                // A space says its profile, so the two never disagree.
+                if let space, profiles.list.count > 1 {
+                    Containers.assign(container.id, profile: Spaces.profile(of: space))
+                }
+            })) {
                 Text("Every Space").tag(UUID?.none)
                 Divider()
-                ForEach(Spaces.read()) { space in Text(space.name).tag(Optional(space.id)) }
+                ForEach(container.profile.map { Spaces.read(profile: $0) } ?? Spaces.read()) { space in
+                    Text(space.name).tag(Optional(space.id))
+                }
             }
             .labelsHidden()
             .frame(width: 140)

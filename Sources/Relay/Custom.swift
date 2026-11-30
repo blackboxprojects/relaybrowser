@@ -240,6 +240,7 @@ struct CustomSettings: View {
             }
         }
         ShieldListsSettings()
+        SpaceExtensionsSettings()
         PrivateVPNSettings()
         GroupBlock(title: "Tab text", icon: "textformat") {
             Card {

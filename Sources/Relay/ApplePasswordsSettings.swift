@@ -42,7 +42,10 @@ struct ApplePasswordsCard: View {
         case .idle, .starting:
             // One row for both, its button kept and only greyed while
             // starting: a start that fails at once leaves it as it was (idea 781).
-            if apple.refused {
+            if !ApplePasswords.holdsBrowserEntitlement {
+                // Fork: known without running the helper (AppleHelper.barred).
+                Line(AppleHelper.barredTitle, AppleHelper.barredDetail) { EmptyView() }
+            } else if apple.refused {
                 Line(apple.trouble ?? "Not connected", "macOS stops Apple's helper the moment Relay starts it. The iCloud Passwords extension needs that helper too.") { EmptyView() }
             } else {
                 Line(ApplePasswords.title(state: apple.state, trouble: apple.trouble, connecting: apple.connecting),

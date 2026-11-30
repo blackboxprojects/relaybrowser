@@ -70,6 +70,12 @@ enum ExtensionNative {
             guard FileManager.default.isExecutableFile(atPath: program.path) else {
                 throw Refused(why: "Specified native messaging host not found.")
             }
+            // Fork: Apple's helper is never run by a copy macOS would stop
+            // it under; the extension is told why instead.
+            guard !AppleHelper.barred(program.path) else {
+                log.notice("Host \(name, privacy: .public) not run: this copy of Relay lacks Apple's browser entitlement")
+                throw Refused(why: AppleHelper.barredWhy)
+            }
             return program
         }
         throw Refused(why: "Specified native messaging host not found.")
