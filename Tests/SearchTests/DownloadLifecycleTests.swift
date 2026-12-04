@@ -78,6 +78,23 @@ final class DownloadLifecycleTests: XCTestCase {
         try await super.tearDown()
     }
 
+    /// Fork: File › Download Page keeps the file the tab is showing.
+    func testDownloadPageKeepsThePageItself() async throws {
+        let tab = try await openFixturePage()
+        XCTAssertTrue(browser.downloadPage(tab))
+        var kept: [URL] = []
+        try await waitUntil {
+            kept = (try? FileManager.default.contentsOfDirectory(at: downloadFolder, includingPropertiesForKeys: nil)) ?? []
+            return kept.contains { (try? String(contentsOf: $0, encoding: .utf8))?.contains("Local test page") == true }
+                && browser.downloading.isEmpty
+        }
+        XCTAssertEqual(kept.count, 1, "\(kept)")
+        XCTAssertEqual(tab.committed, fixture.url("/page"), "the tab left its page")
+        XCTAssertFalse(Browser.downloadable(URL(fileURLWithPath: "/etc/hosts")))
+        XCTAssertFalse(Browser.downloadable(URL(string: "about:blank")))
+        XCTAssertTrue(Browser.downloadable(URL(string: "blob:https://example.com/1-2-3")))
+    }
+
     func testWebKitFailureWithResumeDataResumesSameEntryAndDestination() async throws {
         let tab = try await openFixturePage()
         let entry = try await startDownload("/failure.bin", in: tab)

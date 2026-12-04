@@ -230,6 +230,7 @@ struct Command: Identifiable {
         Command("file.import", "Bring Things Over…", .file, nil) { $0.bringingIn = "" },
         Command("file.share", "Share…", .file, nil) { $0.share() },
         Command("file.savePage", "Save Page As…", .file, nil) { $0.savePage() },
+        Command("file.downloadPage", "Download Page", .file, nil) { $0.downloadPage() },
         Command("file.exportPDF", "Export as PDF…", .file, nil) { $0.exportPDF() },
         Command("file.print", "Print…", .file, KeyCombo("p")) { $0.printPage() },
         // A coding agent connected (AgentControl): Stop from the keyboard.

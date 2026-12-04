@@ -5303,6 +5303,16 @@ final class Browser: NSObject, ObservableObject {
 
     /// `goingBack`: lands on the tab viewed before this one whatever Settings
     /// says, as a swipe back that closes a link's tab means to.
+    /// Fork: a window a page opened that the lists name as a pop-up, shut
+    /// wherever it came up: the row, another window's, a small window, the
+    /// peek.
+    func shut(popup tab: Tab) {
+        if tabs.contains(where: { $0 === tab }) { close(tab); return }
+        if peekTab === tab { closePeek(); return }
+        if let little = LittleWindow.all.first(where: { $0.tab === tab }) { little.close(); return }
+        Browsers.all.first { $0.tabs.contains { $0 === tab } }?.close(tab)
+    }
+
     func close(_ tab: Tab, goingBack: Bool = false) {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         // Its peek, hidden or not, goes with it.
@@ -7001,6 +7011,38 @@ final class Browser: NSObject, ObservableObject {
         }
     }
 
+    /// Fork: File › Download Page. The file at the tab's address, as the
+    /// site sends it, into Downloads like any other download. A link to an
+    /// .html file (or a picture, a PDF, a text file) that the site does not
+    /// mark as one to keep opens as a page, and Save Page As… makes a web
+    /// archive of it; neither left the file itself anywhere. Asked for
+    /// again from the page's own view, so its cookies go with it and a
+    /// blob: address the page made still answers.
+    func downloadPage() {
+        guard let tab = active else { return }
+        downloadPage(tab)
+    }
+
+    /// Whether there is a file to ask for: a page from the web, or one a
+    /// page made (blob:, data:). One on this Mac is a file already.
+    static func downloadable(_ url: URL?) -> Bool {
+        guard let scheme = url?.scheme?.lowercased() else { return false }
+        return ["http", "https", "blob", "data"].contains(scheme)
+    }
+
+    @discardableResult
+    func downloadPage(_ tab: Tab) -> Bool {
+        guard tab.isWeb, let url = tab.pageAddress, Browser.downloadable(url) else {
+            announce("Nothing here to download")
+            return false
+        }
+        let web = tab.web
+        web.startDownload(using: URLRequest(url: url)) { [weak self] download in
+            self?.keep(download, from: web)
+        }
+        return true
+    }
+
     /// File › Open File…, as Safari's: a page, a PDF, a picture or a text
     /// file on this Mac, each in a tab of its own, as if its file:// address
     /// had been typed (idea 755). No SVG: a file: page is not given one
@@ -8653,6 +8695,17 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         preferences: WKWebpagePreferences,
         decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
+        // Fork: a window a page opened, sent on to somewhere the lists name
+        // as a pop-up (opened blank and then sent, or by way of a redirect):
+        // shut, and the tab that opened it says so (PopupRules.swift).
+        if action.targetFrame?.isMainFrame == true, Shield.shared.enabled,
+           let tab = popupTab(for: webView), let opener = tab.openedBy, let url = action.request.url,
+           PopupBlock.shared.blocks(url, from: opener.committed ?? opener.built?.url) {
+            decisionHandler(.cancel, preferences)
+            opener.noteBlocked(url)
+            DispatchQueue.main.async { [weak self] in self?.shut(popup: tab) }
+            return
+        }
         decide(webView, action) { [weak self] policy in
             // Fork: a site kept to a container goes to a tab of it.
             if policy == .allow, self?.divert(action, in: webView) == true {
@@ -9038,6 +9091,13 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 return nil
             }
         }
+        // Fork: a window to somewhere the lists name as a pop-up, click or
+        // no click: refused, and the tab says so (PopupRules.swift).
+        if Shield.shared.enabled, let url = action.request.url,
+           PopupBlock.shared.blocks(url, from: opener.committed ?? webView.url) {
+            opener.noteBlocked(url)
+            return nil
+        }
         let from = opener.id
         // The link menu's Open Link in New Tab, asked for in the last second.
         // Read once: reading it takes it.
@@ -9126,6 +9186,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         let tab = Tab(shy: opener.shy, configuration: configuration)
         tab.popup = popup
         tab.opener = from
+        tab.openedBy = opener
         if clicked { opener.popupGesture.opened(tab.id) }
         // A small window's page opening another (X's links out, by way of
         // t.co): a small window of its own, a step down from this one, not a

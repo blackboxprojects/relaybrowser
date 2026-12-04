@@ -2311,6 +2311,8 @@ enum ExtensionShims {
       let workerGeneration = Number("__SEARCH_WORKER_GENERATION__") || 0, workerSequence = 0;
       const workerObserver = Math.random().toString(36).slice(2);
       const workerPorts = new Set(), workerDisconnect = new WeakMap();
+      // Ports dropped at once, one after another, and when the last was.
+      let quickDrops = 0, quickDropAt = 0;
       const cancelWorkerWatch = (watch) => {
         if (!watch || !watch.waiting) return;
         watch.waiting = false;
@@ -2361,7 +2363,9 @@ enum ExtensionShims {
             workerPorts.add(watch);
             collectedWorkerPort?.register(port, watch, watch);
           }
-          try { port.onMessage.addListener(() => { heard = Date.now(); }); } catch (e) {}
+          const born = Date.now();
+          let spoke = false;
+          try { port.onMessage.addListener(() => { heard = Date.now(); spoke = true; quickDrops = 0; }); } catch (e) {}
           const disconnected = event(), post = port.postMessage, disconnect = port.disconnect;
           let closed = false;
           const release = () => {
@@ -2375,9 +2379,26 @@ enum ExtensionShims {
             closed = true;
             release();
             if (synthetic) try { disconnect.call(port); } catch (e) {}
-            for (const f of [...disconnected.listeners]) {
-              try { f(port); } catch (e) { setTimeout(() => { throw e; }); }
+            const tell = () => {
+              for (const f of [...disconnected.listeners]) {
+                try { f(port); } catch (e) { setTimeout(() => { throw e; }); }
+              }
+            };
+            // A port the browser drops at once, having said nothing, found
+            // no one to answer it. An extension that connects again from
+            // its disconnect listener, with no pause of its own, then spins
+            // for as long as that lasts: Keeper's content script held a tab
+            // at 60% of a core for hours, adding a listener to the window
+            // each turn. The first few are told at once, as ever; after
+            // those the news waits, longer each time, up to half a minute.
+            // (Told late, runtime.lastError is no longer set for it.)
+            const now = Date.now();
+            if (!synthetic && !spoke && now - born < 1000) {
+              if (now - quickDropAt > 60000) quickDrops = 0;
+              quickDropAt = now;
+              if (++quickDrops > 3) { setTimeout(tell, Math.min(30000, 250 * 2 ** Math.min(quickDrops - 4, 7))); return; }
             }
+            tell();
           };
           port.onDisconnect.addListener(() => finish());
           const set = (key, value) => Object.defineProperty(port, key, { value, configurable: true, writable: true });

@@ -1127,6 +1127,15 @@ final class Bench {
                         "activeBlank": browser.active?.isBlank ?? false])
             }
 
+        case "popuprules":
+            // Fork: a list's pop-up filters put on as the fetched lists'
+            // are (PopupRules.swift); no text takes them off. Only on a
+            // SEARCH_PROBE run.
+            guard Store.testing else { answer(["error": "popuprules only works on a --test run"]); return }
+            let rules = (request["text"] as? String).map(PopupRules.parse)
+            PopupBlock.shared.set(rules, as: "bench")
+            answer(["hosts": rules?.hosts.count ?? 0, "rules": rules?.rules.count ?? 0])
+
         case "linkmenu":
             // A right-click at X Y of a tab's page (its own points from the
             // top left), and the item named "pick" chosen from the menu that

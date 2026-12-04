@@ -28,12 +28,31 @@ enum FilterRules {
 
     /// Raised whenever what a list is turned into changes, so the lists a
     /// Relay already has are made again by the next one (ShieldLists).
-    static let version = 2
+    static let version = 3
 
     /// WebKit takes this many rules in one list and no more.
     static let most = 150_000
 
-    static func convert(_ text: String) -> Converted {
+    /// How much the lists do, as uBlock Origin Lite's three levels. A window
+    /// a page opens to an advertiser is stopped at every one (PopupRules).
+    enum Level: String, CaseIterable {
+        /// Requests blocked; nothing on the page hidden.
+        case basic
+        /// And what the lists hide on sites they name.
+        case optimal
+        /// And what they hide on every site.
+        case complete
+
+        var title: String {
+            switch self {
+            case .basic: "Basic"
+            case .optimal: "Optimal"
+            case .complete: "Complete"
+            }
+        }
+    }
+
+    static func convert(_ text: String, level: Level = .complete) -> Converted {
         var out = Converted()
         var seen = Set<String>()
         text.enumerateLines { raw, _ in
@@ -46,6 +65,11 @@ enum FilterRules {
             case .allow(let rule): out.allow.append(rule)
             case nil: out.skipped += 1
             }
+        }
+        switch level {
+        case .basic: out.hide = []
+        case .optimal: out.hide.removeAll { ($0["trigger"] as? [String: Any])?["if-domain"] == nil }
+        case .complete: break
         }
         // Over what WebKit takes, hiding gives way first: a request blocked
         // matters more than an empty box hidden.

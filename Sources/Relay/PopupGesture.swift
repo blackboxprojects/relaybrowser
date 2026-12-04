@@ -167,6 +167,8 @@ final class PopupGestureRelay: NSObject, WKScriptMessageHandler {
         MainActor.assumeIsolated {
             guard let webView = message.webView, let tab = Self.tab(for: webView) else { return }
             tab.popupGesture.record(origin: PopupGesture.origin(message.frameInfo), kind: kind)
+            // Fork: yours now, no longer a window a page opened unasked.
+            tab.openedBy = nil
         }
     }
 }

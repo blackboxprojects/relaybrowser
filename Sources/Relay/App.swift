@@ -140,6 +140,9 @@ struct RelayApp: App {
                 Button("Save Page As…") { browser.savePage() }
                     .shortcut("file.savePage")
                     .disabled(!(browser.active?.isWeb ?? false))
+                Button("Download Page") { browser.downloadPage() }
+                    .shortcut("file.downloadPage")
+                    .disabled(!Browser.downloadable(browser.active?.pageAddress))
                 Button("Export as PDF…") { browser.exportPDF() }
                     .shortcut("file.exportPDF")
                     .disabled(!(browser.active?.isWeb ?? false))

@@ -11,6 +11,20 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+## 1.0.29 — 4 December 2026
+
+### Added
+- **Pop-ups the lists name are stopped wherever they come from.** A window a page opens to an advertiser is refused, and one opened blank or by way of a redirect and then sent there is shut, as uBlock Origin Lite does it. The tab that asked shows the pop-up sign, where the window can still be opened.
+- **uBlock's own lists and Peter Lowe's**, beside EasyList and EasyPrivacy: what uBlock Origin Lite takes when first installed.
+- **How much the lists do** (Settings › Custom › Blocking lists): Basic, Optimal or Complete. Pop-ups are stopped at all three.
+- **File › Download Page** puts the file a tab is showing into Downloads as the site sent it: an .html file a link opened as a page, a picture, a PDF. Save Page As… still makes a web archive.
+
+### Changed
+- **The lists stand down while uBlock Origin Lite is installed and on**, and come back when it is switched off or removed: both at once asked every request twice.
+
+### Fixed
+- **An extension that reconnects without pause no longer spins a tab.** A connection the browser drops at once, over and over, is told so later each time, up to half a minute. Keeper's page script was holding a tab at 60% of a processor core for hours this way.
+
 ## 1.0.28 — 30 November 2026
 
 ### Added

@@ -799,6 +799,11 @@ final class Tab: ObservableObject, Identifiable {
     /// hand you back to it when they are done.
     var opener: Tab.ID?
 
+    /// Fork: the tab whose page opened this one as a window of its own,
+    /// until you click or type in this one. While it is set, where this tab
+    /// goes is asked of the lists' pop-up filters (PopupRules.swift).
+    weak var openedBy: Tab?
+
     /// A window a page opened at a size of its own, or without a toolbar:
     /// a pop-up, not a link. It is named by its site, never by its title — a
     /// page that opens one can call it anything, "Sign in with Google" over

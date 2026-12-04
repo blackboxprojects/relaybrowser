@@ -34,10 +34,11 @@ final class ShieldListsTests: XCTestCase {
     }
 
     func testTheListsAreFetchedOverHTTPSFromTheirKeepers() {
-        XCTAssertEqual(ShieldLists.sources.map(\.id), ["easylist", "easyprivacy"])
-        for source in ShieldLists.sources {
-            XCTAssertEqual(source.url.scheme, "https")
-            XCTAssertEqual(source.url.host, "easylist.to")
+        XCTAssertEqual(ShieldLists.sources.map(\.id), ["easylist", "easyprivacy", "ublock", "badware", "pgl"])
+        let keepers = ["easylist.to", "raw.githubusercontent.com", "pgl.yoyo.org"]
+        for url in ShieldLists.sources.flatMap(\.urls) {
+            XCTAssertEqual(url.scheme, "https")
+            XCTAssertTrue(keepers.contains(url.host ?? ""), url.absoluteString)
         }
     }
 }

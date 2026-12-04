@@ -213,5 +213,42 @@ async function test(name, run) { await run(); console.log('PASS ' + name); passe
       state.subscriptions[0].resolve(null); await drain(); assert.equal(count, 0);
     }
   });
+  await test('a port dropped at once, over and over, is told later each time', async () => {
+    for (const content of [true, false]) {
+      const state = load(content); let told = 0;
+      // Only the timers a drop itself sets: connecting sets the worker check's own.
+      const held = [], waits = () => held.map(t => t.delay);
+      const drop = () => {
+        const port = state.runtime.connect();
+        port.onDisconnect.addListener(() => told++);
+        const from = state.timers.length;
+        port.nativeDisconnect.fire(port);
+        held.push(...Array.from(state.timers).slice(from));
+        return port;
+      };
+      // The first three are told at once, as before.
+      for (let i = 1; i <= 3; i++) { drop(); assert.equal(told, i); }
+      // From the fourth the news waits, doubling up to half a minute.
+      for (let i = 0; i < 9; i++) drop();
+      assert.equal(told, 3);
+      assert.deepEqual(waits(), [250, 500, 1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+      held.forEach(t => t.callback());
+      assert.equal(told, 12);
+      // A port that was answered starts the count again.
+      const answered = state.runtime.connect();
+      answered.onMessage.fire({ hello: true });
+      drop(); assert.equal(told, 13);
+      // One that lived a while, or that the extension closed, never waits.
+      for (let i = 0; i < 5; i++) drop();
+      const before = waits().length, old = state.runtime.connect();
+      old.onDisconnect.addListener(() => told++);
+      state.now += 5000; const count = told;
+      old.nativeDisconnect.fire(old);
+      assert.equal(told, count + 1); assert.equal(waits().length, before);
+      // A minute without one, and the next is told at once again.
+      state.now += 61000; const quiet = told;
+      drop(); assert.equal(told, quiet + 1);
+    }
+  });
   console.log(passed + ' full-shim regression cases passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
