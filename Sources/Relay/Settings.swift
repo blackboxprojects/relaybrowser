@@ -492,7 +492,7 @@ struct SettingsPanel: View {
         case "passwords.save": return savingDetail
         case "passkeys":
             return !prefs.passkeysPossible
-                ? "Needs an Apple entitlement this build doesn't have"
+                ? "Needs an Apple entitlement this build doesn't have. A security key on USB still works"
                 : Passkeys.access == .denied
                 ? "macOS was told no: System Settings › Privacy & Security › Passkeys"
                 : item.detail
@@ -808,6 +808,7 @@ struct SettingsPanel: View {
             Steps(stops: Preferences.zooms, value: $prefs.pageZoom, home: 1) { "\(Int(($0 * 100).rounded()))%" }
         case "pages.120": Segmented(options: FastPages.allCases.map { ($0, $0.title) }, selection: $prefs.fastPages)
         case "pages.capture": Switch(on: $prefs.capturesPages)
+        case "pages.json": Switch(on: $prefs.formatsJSON)
         case "sites.styles": SiteStylesControl(prefs: prefs)
         case "autocorrect": Switch(on: $prefs.autocorrect)
         case "inlinePredictions": Switch(on: $prefs.inlinePredictions)

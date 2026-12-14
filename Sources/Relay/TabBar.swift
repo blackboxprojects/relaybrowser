@@ -1074,7 +1074,7 @@ private struct TabPill: View, Equatable {
         .overlay { MiddleClick(act: close) }
         .onHover { hovering = $0 }
         .contextMenu { TabMenu(browser: browser, tab: tab, close: close) }
-        .help(pinned || compact ? tab.label : "")
+        .help(pinned || compact ? IconTiles.hover(tab) : "")
         .animation(nil, value: hovering)
         .animation(Motion.glide, value: editing)
         .animation(Motion.glide, value: tab.pin)
@@ -2119,6 +2119,9 @@ struct TabMenu: View {
                 .disabled(!tab.isWeb || tab.shy)
         }
         Button(tab.muted ? "Unmute Tab" : "Mute Tab") { tab.toggleMute() }
+        // Fork: this tab's site and no other (see Browser.clearSiteCache).
+        Button("Clear This Site's Cache") { browser.clearSiteCache(tab) }
+            .disabled(Browser.cacheHost(of: tab) == nil)
         // Its page let go of now, as it would be after half an hour unseen:
         // the row keeps its title and picture, and it loads again when gone
         // to. Not the tab on screen, nor one that has to stay awake (#310).

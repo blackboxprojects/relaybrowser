@@ -3527,6 +3527,18 @@ final class Browser: NSObject, ObservableObject {
         // Your card read ahead, so the first box you click has it.
         if prefs.fillsContacts { Task { await MeCard.shared.reload() } }
 
+        // Fork: every tab's next JSON page (see JSONView.swift). The one
+        // up now keeps the side it is on; its own switch is right there.
+        prefs.$formatsJSON
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                for tab in tabs + parkedTabs {
+                    tab.arm(hiding: curtain.css(on: curtain.host(of: tab.address)))
+                }
+            }
+            .store(in: &bag)
         // Every tab's next page, and the page each is showing now (see AutoScroll.swift).
         prefs.$autoScroll
             .dropFirst()
@@ -8666,6 +8678,66 @@ final class Browser: NSObject, ObservableObject {
                 tab.arm(hiding: self.curtain.css(on: self.curtain.host(of: tab.address)))
             }
         }
+    }
+
+    /// Fork: View › Switch JSON View. The tree or the text as it came, on a
+    /// page that is JSON (see JSONView.swift).
+    func switchJSONView() {
+        guard let view = active?.built else { return }
+        view.evaluateInSearch(JSONView.flip) { [weak self] answer in
+            if answer as? Bool != true { self?.announce("This page isn't JSON") }
+        }
+    }
+
+    /// Fork: View › Clear This Site's Cache. What was fetched to draw the
+    /// site in front, and nothing that says who you are: the HTTP caches,
+    /// its service workers and the copies they keep. A worker answering
+    /// from a broken copy is what leaves a page blank through every reload,
+    /// so it goes too; the site registers it again on the next visit.
+    /// Cookies and storage stay, so a sign-in does. Only the store the tab
+    /// reads from: a container's or a private tab's is its own.
+    ///
+    /// `tab`: the one right-clicked (see TabMenu); nil for the page in
+    /// front. A tab asleep is cleared and left asleep.
+    func clearSiteCache(_ tab: Tab? = nil) {
+        guard let tab = tab ?? (peekInFront ? peekTab : nil) ?? active,
+              let host = Self.cacheHost(of: tab) else {
+            announce("No site to clear")
+            return
+        }
+        let store = tab.store
+        store.fetchDataRecords(ofTypes: Self.siteCacheTypes) { [weak self, weak tab] records in
+            let hit = records.filter { Self.cacheRecord($0.displayName, holds: host) }
+            store.removeData(ofTypes: Self.siteCacheTypes, for: hit) {
+                if tab?.built != nil { tab?.reload(fromOrigin: true) }
+                self?.announce("Cache cleared for \(hit.first?.displayName ?? host)")
+            }
+        }
+    }
+
+    /// The site a tab's cache is cleared for, nil on a page that is not a
+    /// website's (a file, a page of Relay's own).
+    static func cacheHost(of tab: Tab) -> String? {
+        guard let address = tab.built?.url ?? tab.address, ["http", "https"].contains(address.scheme?.lowercased() ?? ""),
+              let host = address.host(), !host.isEmpty else { return nil }
+        return host
+    }
+
+    static let siteCacheTypes: Set<String> = [
+        WKWebsiteDataTypeDiskCache,
+        WKWebsiteDataTypeMemoryCache,
+        WKWebsiteDataTypeOfflineWebApplicationCache,
+        WKWebsiteDataTypeFetchCache,
+        WKWebsiteDataTypeServiceWorkerRegistrations,
+    ]
+
+    /// WebKit files what a site left under its registrable domain
+    /// ("example.com" for www.example.com), so a record is the page's when
+    /// the host is that name or ends in it after a dot.
+    static func cacheRecord(_ name: String, holds host: String) -> Bool {
+        let name = name.lowercased(), host = host.lowercased()
+        guard !name.isEmpty else { return false }
+        return host == name || host.hasSuffix("." + name)
     }
 
     func toggleReader() {

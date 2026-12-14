@@ -11,6 +11,16 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+## 1.0.30 — 14 December 2026
+
+### Added
+- **A JSON page can be read.** It opens as a tree that folds, in colour, with Formatted and Raw at the top right to switch between that and the text as it was sent; Expand All and Collapse All beside them, and ⌥-click on an arrow opens everything under it. A number is shown as it was written, however long, and a web address in it is a link. Switch JSON View in the View menu does the same from the keyboard, and Settings › General › Pages › Show JSON formatted says which of the two a page opens as.
+- **View › Clear This Site's Cache** empties the cache of the site in front and no other, then loads the page again: what was fetched to draw it, and the service workers that can keep serving a broken copy, which is what leaves a page blank through every reload. Cookies and storage stay, so you stay signed in. It clears where the tab keeps its data, so a container's tab clears that container's copy. The same is in the menu a right-click on a tab shows, for that tab's site.
+- **A security key on USB works in a build of your own.** macOS hands a browser's passkey requests to its sheet only for an app with Apple's browser entitlement, which a build made on your Mac has not got, so every request was refused at once and a sign-in that wanted a key went round in circles (Microsoft's "Face, fingerprint, PIN or security key"). Such a build now speaks to the key itself, as Chrome and Firefox do: it asks for the key's PIN where the site or the key wants you verified, then for a touch, and of several accounts on the key you pick one. Signing in and adding a key to an account both work. Not keys over NFC or Bluetooth, keys that only speak U2F, setting a PIN, or passkeys from the Mac, iCloud or a phone, which still need the entitlement. A release build is as it was.
+
+### Changed
+- **A tab's icon says its site under the pointer**, below the title: on every tile of the column of icons, a pinned square and a narrow tab in the bar across the top. It was said only for the tab you were on, with Show the address on.
+
 ## 1.0.29 — 4 December 2026
 
 ### Added

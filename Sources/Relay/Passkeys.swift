@@ -108,6 +108,7 @@ final class Passkeys: NSObject {
             Passkeys.changed(waiting.web)
             return
         }
+        if token == keyToken, keyCeremony != nil { keyCeremony?.cancel(); return }
         if token == self.token { controller?.cancel() } else { withdrawn = token }
     }
 
@@ -254,7 +255,7 @@ final class Passkeys: NSObject {
         // key isn't one of those: a request only a key can answer (see
         // forSecurityKey) still goes ahead, offered the key alone.
         let kind = body["kind"] as? String ?? ""
-        let keysOnly = !FormRelay.passkeysOffered
+        let keysOnly = !FormRelay.passkeysOffered || Passkeys.direct
         if keysOnly {
             // One from under the field is never refused: it waits.
             if kind == "get", body["conditional"] as? Bool == true { return answer(Passkeys.failure("Wait", "")) }
@@ -331,6 +332,20 @@ final class Passkeys: NSObject {
             Passkeys.changed(web)
         }
 
+        // Fork: a build without Apple's entitlement has no sheet to hand it
+        // to, and speaks to a key on USB itself (see USBKey.swift).
+        if Passkeys.direct {
+            guard let request = Passkeys.keyRequest(body, rp: rp, origin: origin, top: top == origin ? "" : top, challenge: challenge) else {
+                return refuse(answer, kind == "create" ? "TypeError" : "NotSupportedError",
+                              kind == "create" ? "The request names no user, or one too long." : "Not a passkey request.")
+            }
+            Passkeys.asked += 1
+            Passkeys.last = ["kind": kind, "rp": rp, "origin": origin, "requests": 1, "keysOnly": true, "usb": true]
+            Passkeys.log.notice("\(kind, privacy: .public) on a USB key for \(rp, privacy: .private) from \(origin, privacy: .private)")
+            return begin(request.key, clientData: request.clientData, kind: kind, site: host, token: body["token"] as? String,
+                         in: caller.window, answer: answer)
+        }
+
         var requests: [ASAuthorizationRequest]
         switch kind {
         case "get":
@@ -392,6 +407,7 @@ final class Passkeys: NSObject {
     /// rehearses instead), on a macOS that has the key's own request for
     /// browsers (14.4).
     static var securityKeysPossible: Bool {
+        if direct { return true }
         guard #available(macOS 14.4, *) else { return false }
         return Store.testing || Preferences.entitledToPasskeys
     }
@@ -402,6 +418,7 @@ final class Passkeys: NSObject {
     /// one from under the name field, and never a sign-in naming no key —
     /// with passkeys off, those go on to the password at once, as before.
     static func forSecurityKey(_ body: [String: Any]) -> Bool {
+        if direct { return forKeyAlone(body) }
         switch body["kind"] as? String {
         case "get":
             guard body["conditional"] as? Bool != true else { return false }
@@ -413,6 +430,112 @@ final class Passkeys: NSObject {
         default:
             return false
         }
+    }
+
+    // MARK: - a key on USB, without the Mac's sheet
+
+    /// Fork: whether Relay speaks to a security key itself: in a build
+    /// without Apple's browser entitlement, where macOS refuses to (see
+    /// USBKey.swift). Never in a test run, which rehearses instead.
+    static var direct: Bool { !Store.testing && unentitled }
+    private static let unentitled = !Preferences.entitledToPasskeys
+
+    /// What goes to the key in such a build, where there is nothing else to
+    /// go to: any sign-in but one from under the name field, and any new
+    /// credential but one the site wants on this Mac itself.
+    static func forKeyAlone(_ body: [String: Any]) -> Bool {
+        switch body["kind"] as? String {
+        case "get": return body["conditional"] as? Bool != true
+        case "create": return body["authenticatorAttachment"] as? String != "platform"
+        default: return false
+        }
+    }
+
+    /// The client data a site checks the key's signature against, as the
+    /// standard writes it: these names, in this order.
+    static func clientDataJSON(kind: String, challenge: Data, origin: String, top: String) -> Data {
+        func quoted(_ text: String) -> String {
+            var out = "\""
+            for scalar in text.unicodeScalars {
+                switch scalar {
+                case "\"": out += "\\\""
+                case "\\": out += "\\\\"
+                case _ where scalar.value < 0x20: out += String(format: "\\u%04x", scalar.value)
+                default: out.unicodeScalars.append(scalar)
+                }
+            }
+            return out + "\""
+        }
+        var json = "{\"type\":\"webauthn.\(kind)\",\"challenge\":\(quoted(text(challenge))),\"origin\":\(quoted(origin))"
+        json += top.isEmpty ? ",\"crossOrigin\":false}" : ",\"crossOrigin\":true,\"topOrigin\":\(quoted(top))}"
+        return Data(json.utf8)
+    }
+
+    /// A page's request as the key is asked it, with the client data its
+    /// answer signs. Nil for a new credential that names no user.
+    static func keyRequest(_ body: [String: Any], rp: String, origin: String, top: String, challenge: Data)
+        -> (key: USBKeyRequest, clientData: Data)? {
+        let kind = body["kind"] as? String ?? ""
+        guard kind == "get" || kind == "create" else { return nil }
+        let clientData = clientDataJSON(kind: kind, challenge: challenge, origin: origin, top: top)
+        var request = USBKeyRequest(kind: kind == "get" ? .get : .create, rp: rp, clientDataHash: Data(SHA256.hash(data: clientData)))
+        if let wanted = body["userVerification"] as? String, ["required", "preferred", "discouraged"].contains(wanted) {
+            request.verification = wanted
+        }
+        if kind == "get" {
+            request.allow = descriptors(body["allowCredentials"]).map(\.id)
+            return (request, clientData)
+        }
+        guard let user = body["user"] as? [String: Any], let userID = data(user["id"]), (1...64).contains(userID.count),
+              let name = user["name"] as? String
+        else { return nil }
+        request.userID = userID
+        request.userName = name
+        request.userDisplay = (user["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? name
+        request.algorithms = (body["algorithms"] as? [Int]).flatMap { $0.isEmpty ? nil : $0 } ?? [-7, -257]
+        request.exclude = descriptors(body["excludeCredentials"]).map(\.id)
+        if let kept = body["residentKey"] as? String, ["required", "preferred"].contains(kept) { request.residentKey = kept }
+        request.attestation = body["attestation"] as? String ?? "none"
+        return (request, clientData)
+    }
+
+    /// The one with a key now, and the page's word for it.
+    private var keyCeremony: USBKeyCeremony?
+    private var keyToken: String?
+
+    private func begin(_ request: USBKeyRequest, clientData: Data, kind: String, site: String, token: String?, in window: NSWindow?,
+                       answer: @escaping ([String: Any]) -> Void) {
+        // Asked again: the one before is over, as in any browser.
+        keyCeremony?.cancel()
+        var ceremony: USBKeyCeremony?
+        ceremony = USBKeyCeremony(request, site: site, window: window) { [weak self] result in
+            MainActor.assumeIsolated {
+                if let self, self.keyCeremony === ceremony {
+                    self.keyCeremony = nil
+                    self.keyToken = nil
+                }
+                switch result {
+                case .success(.signed(let id, let authenticatorData, let signature, let user)):
+                    Passkeys.log.notice("signed in with a USB key")
+                    answer(Passkeys.assertionReply(id: id, clientData: clientData, authenticatorData: authenticatorData,
+                                                   signature: signature, user: user, attachment: "cross-platform"))
+                case .success(.made(let id, let attestationObject)):
+                    Passkeys.log.notice("made one on a USB key")
+                    answer(Passkeys.registrationReply(id: id, clientData: clientData, attestation: attestationObject,
+                                                      transports: ["usb"], attachment: "cross-platform"))
+                case .failure(let error):
+                    Passkeys.log.notice("USB key: \(String(describing: error), privacy: .public)")
+                    let name = USBKeyClient.words(for: error).name
+                    answer(Passkeys.failure(name, name == "InvalidStateError"
+                        ? "The authenticator already holds a credential for this account."
+                        : "The operation either timed out or was not allowed."))
+                }
+                ceremony = nil
+            }
+        }
+        keyCeremony = ceremony
+        keyToken = token
+        ceremony?.start()
     }
 
     private func begin(_ requests: [ASAuthorizationRequest], token: String?, in window: NSWindow?, answer: @escaping ([String: Any]) -> Void) {

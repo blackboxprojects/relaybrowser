@@ -230,8 +230,14 @@ struct RelayApp: App {
                     .shortcut("view.reload")
                 Button("Reload Page From Origin") { browser.reload(fromOrigin: true) }
                     .shortcut("view.reloadOrigin")
+                Button("Clear This Site's Cache") { browser.clearSiteCache() }
+                    .shortcut("view.clearSiteCache")
+                    .disabled(!(browser.active?.isWeb ?? false))
                 Button("Reading Mode") { browser.toggleReader() }
                     .shortcut("view.reader")
+                Button("Switch JSON View") { browser.switchJSONView() }
+                    .shortcut("view.json")
+                    .disabled(!(browser.active?.isWeb ?? false))
                 Button("Float Video") { browser.toggleFloat() }
                     .shortcut("view.float")
                 // Websites in the side panel, only once they are on

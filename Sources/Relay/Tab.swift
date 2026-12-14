@@ -1257,6 +1257,8 @@ final class Tab: ObservableObject, Identifiable {
             add(FormRelay.contactsOn, .atDocumentStart, mainFrameOnly: true, in: Web.world)
         }
         add(IconRelay.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world)
+        // Fork: a JSON page laid out, or as it came (see JSONView.swift).
+        add(JSONView.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world)
         if AutoScroll.on {
             add(AutoScroll.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world)
         }
@@ -1306,13 +1308,15 @@ final class Tab: ObservableObject, Identifiable {
         // functions — and reach Relay through a bridge in Relay's, off or on:
         // an extension's page script can carry the patch either way (see
         // Passkeys.swift and ExtensionShims.passkeys).
-        if !FormRelay.passkeysOffered {
+        if !FormRelay.passkeysOffered || Passkeys.direct {
             // A security key still works with passkeys off: Relay's handling
             // goes first, and the off patch hands it only what a key answers.
             if Passkeys.securityKeysPossible {
                 add(PasskeyRelay.keysOnly, .atDocumentStart, mainFrameOnly: false, in: .page)
             }
-            add(FormRelay.withoutPasskeys, .atDocumentStart, mainFrameOnly: false, in: .page)
+            // Fork: in a build of your own, whatever a key on USB can
+            // answer (see Passkeys.direct).
+            add(Passkeys.direct ? FormRelay.withoutPasskeysButKeys : FormRelay.withoutPasskeys, .atDocumentStart, mainFrameOnly: false, in: .page)
         } else {
             add(PasskeyRelay.page, .atDocumentStart, mainFrameOnly: false, in: .page)
         }

@@ -154,8 +154,17 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
     /// USB, NFC or Bluetooth, or a key to be made on one. Relay's side asks
     /// the same of it again (Passkeys.forSecurityKey) and offers the key
     /// alone, never the Mac's passkeys.
-    static let withoutPasskeys = """
+    static let withoutPasskeys = withoutPasskeys(anyKey: false)
+
+    /// Fork: the same in a build that speaks to a USB key itself
+    /// (Passkeys.direct): with no Mac's sheet to go to, any sign-in but one
+    /// from under the name field is the key's, and any new credential but
+    /// one asked of this Mac (Passkeys.forKeyAlone says the same again).
+    static let withoutPasskeysButKeys = withoutPasskeys(anyKey: true)
+
+    private static func withoutPasskeys(anyKey: Bool) -> String { """
     (function () {
+      var anyKey = \(anyKey);
       var real = window.PublicKeyCredential;
       if (!real) return;
       var claimed = false;
@@ -197,6 +206,10 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
       var relayed = !!proto[Symbol.for('search.passkeys')];
       function forKey(name, options) {
         var pk = options.publicKey;
+        if (anyKey) {
+          if (options.mediation === 'conditional') return false;
+          return name !== 'create' || !(pk.authenticatorSelection && pk.authenticatorSelection.authenticatorAttachment === 'platform');
+        }
         if (name === 'create') return !!(pk.authenticatorSelection && pk.authenticatorSelection.authenticatorAttachment === 'cross-platform');
         if (options.mediation === 'conditional') return false;
         return Array.prototype.some.call(pk.allowCredentials || [], function (c) {
@@ -219,7 +232,7 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
         } catch (e) {}
       });
     })();
-    """
+    """ }
 
     /// Fork: whether a page is given the whole script. It finds sign-ins,
     /// offers accounts, cards and codes, and watches what is sent: with

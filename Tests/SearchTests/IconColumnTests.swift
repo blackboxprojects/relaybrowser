@@ -49,10 +49,10 @@ final class IconColumnTests: XCTestCase {
             XCTAssertEqual(frame.minX, Metrics.sideEdge)
             XCTAssertLessThanOrEqual(frame.maxX, window.frame.width)
         }
-        // The title; on the tab you're on, where it is too, as its row says at rest.
+        // Fork: the title, then the site, on every tile whatever Show the address says.
         let tips = browser.tabs.compactMap { IconTiles.tips[$0.id] }
-        XCTAssertEqual(Array(tips.prefix(3)), ["one", "two", "three"])
-        XCTAssertEqual(tips.last, browser.prefs.showsAddress ? "four\nexample.com" : "four")
+        XCTAssertEqual(tips, ["one", "two", "three", "four"].map { $0 + "\nexample.com" })
+        XCTAssertEqual(IconTiles.hover(browser.tabs[0]), "one\nexample.com", "a pinned square and a narrow tab say it too")
         // A pulled width is kept, not used.
         XCTAssertGreaterThanOrEqual(browser.prefs.sideWidth, Metrics.sideMin)
     }

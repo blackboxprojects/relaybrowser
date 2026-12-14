@@ -2124,7 +2124,7 @@ private struct PinSquare: View, Equatable {
         .onHover { hovering = $0 }
         .contextMenu { TabMenu(browser: browser, tab: tab, close: { browser.close(tab) }) }
         .background { if !inMap { SiteCardPanel.Square(id: tab.id) } }
-        .help(tab.label)
+        .help(IconTiles.hover(tab))
         .animation(nil, value: hovering)
         .transition(.scale(scale: 0.8).combined(with: .opacity))
     }

@@ -841,6 +841,14 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// Fork: a JSON page opens laid out as a tree (see JSONView.swift). On
+    /// unless switched off; the page's own switch is there either way.
+    @Published var formatsJSON: Bool {
+        didSet {
+            store.set(formatsJSON, forKey: "pages.json")
+            JSONView.formatted = formatsJSON
+        }
+    }
     /// A click of the wheel scrolls the page as on Windows (see AutoScroll.swift).
     /// Off unless asked for.
     @Published var autoScroll: Bool {
@@ -1632,6 +1640,9 @@ final class Preferences: ObservableObject {
         SiteStyles.shared.on = styles
         inspectorChrome = store.bool(forKey: "inspector.chrome")
         inspectorDark = store.bool(forKey: "inspector.dark")
+        let json = store.object(forKey: "pages.json") as? Bool ?? true
+        formatsJSON = json
+        JSONView.formatted = json
         let scrolls = store.bool(forKey: "autoscroll")
         autoScroll = scrolls
         AutoScroll.on = scrolls

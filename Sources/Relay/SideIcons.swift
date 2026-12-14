@@ -71,10 +71,22 @@ enum IconTiles {
         pairs[id] = nil
     }
 
+    /// Fork: where a tab's page is, for a tooltip: the site, always.
+    static func site(_ tab: Tab) -> AtRest? { AtRest.said(tab.restAddress, always: true) }
+
+    /// Fork: what a pinned square or a narrow tab says under the pointer:
+    /// the title, then the site it is on. One line when the title is the
+    /// site already.
+    static func hover(_ tab: Tab) -> String {
+        guard let site = site(tab) else { return tab.label }
+        let said = site.lead + site.name + site.tail
+        return tab.label == said ? said : tab.label + "\n" + said
+    }
+
     /// The tooltip: the title, then what a row would have said beside it.
     static func tip(_ tab: Tab, address: AtRest?) -> String {
         var lines = [tab.label.isEmpty ? "New Tab" : tab.label]
-        if let address { lines.append(address.lead + address.name + address.tail) }
+        if let address, case let said = address.lead + address.name + address.tail, said != lines[0] { lines.append(said) }
         var marks: [String] = []
         if tab.shy { marks.append("Private") }
         if let container = tab.container { marks.append(container.name) }
@@ -105,8 +117,10 @@ struct IconTile: View {
     /// This tile, for the bench's list of them (IconTiles).
     @State private var me = UUID()
 
-    private var rest: AtRest? { live ? AtRest.said(tab.restAddress, always: prefs.showsAddress) : nil }
-    private var tip: String { IconTiles.tip(tab, address: rest) }
+    /// Fork: the site is said under the title on every tile, the tab you
+    /// are on or not, whatever Show the address is set to: an icon alone
+    /// does not say which of two sites with the same title this one is.
+    private var tip: String { IconTiles.tip(tab, address: IconTiles.site(tab)) }
     private var speaker: Bool { !tab.loading && (tab.noisy || tab.muted) }
     private var closable: Bool { interactive && live && tab.pin == nil }
 
