@@ -10,6 +10,16 @@ fork of [Search](https://github.com/driceroland/Search) by Office Commun.
 
 ## Install
 
+The quickest way is one line in Terminal. It downloads the latest release,
+puts `Relay.app` in your Applications folder and opens it, and macOS does not
+stop to ask about it:
+
+```bash
+curl -fL https://github.com/blackboxprojects/relaybrowser/releases/latest/download/Relay-arm64.zip -o /tmp/Relay.zip && ditto -x -k /tmp/Relay.zip /Applications && open /Applications/Relay.app
+```
+
+Or by hand:
+
 1. Download [Relay-arm64.zip](https://github.com/blackboxprojects/relaybrowser/releases/latest/download/Relay-arm64.zip)
    and open it. It unpacks to `Relay.app`.
 2. Drag `Relay.app` into your Applications folder.
